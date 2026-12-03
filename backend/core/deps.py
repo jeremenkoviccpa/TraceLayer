@@ -23,6 +23,10 @@ async def get_current_user(
         payload = decode_access_token(token)
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid token")
+    # Allowlist: only access tokens authenticate. Rejects 2fa_pending, refresh-typed
+    # and untyped tokens before the user lookup and the company_id swap.
+    if payload.get("type") != "access":
+        raise HTTPException(status_code=401, detail="Invalid token")
 
     user_id = payload.get("sub")
     result = await db.execute(select(User).where(User.id == user_id))
