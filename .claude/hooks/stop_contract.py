@@ -4,7 +4,8 @@
 `runlog.py start` writes .claude/state/active-task.json with the task id and step. When the
 session tries to stop during a build or ship step, we check docs/plans/<id>/ against the
 definition of done in AGENTS.md. If something is missing we block once (exit 2) and say what.
-The second stop attempt goes through, so a human is never stuck in a loop.
+The second stop attempt goes through, so a human is never stuck in a loop. The marker is never deleted
+here (runlog.py needs its start time); the next runlog.py start replaces it.
 
 Turn it off: remove the Stop entry from .claude/settings.json (see docs/harness/README.md).
 """
@@ -60,11 +61,9 @@ def main() -> int:
         return 0
     missing = missing_items(root, state["task"], step)
     if not missing:
-        os.remove(state_path)
         return 0
     if state.get("blocked") or data.get("stop_hook_active"):
-        os.remove(state_path)  # blocked once already: let the session stop
-        return 0
+        return 0  # blocked once already: let the session stop. Keep the marker: runlog.py end needs its start time.
     state["blocked"] = True
     with open(state_path, "w") as f:
         json.dump(state, f)

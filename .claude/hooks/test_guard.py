@@ -104,6 +104,8 @@ class StopContractTest(unittest.TestCase):
         self.assertIn("grill.md", first.stderr)
         self.assertIn("test-report.md", first.stderr)
         self.assertEqual(self.stop().returncode, 0, "second stop must go through")
+        self.assertTrue(os.path.exists(os.path.join(self.root, ".claude", "state", "active-task.json")),
+                        "the marker must survive: runlog.py end reads the start time from it")
 
     def test_blocks_on_open_must_fix(self):
         for f in ("ticket.md", "grill.md", "plan.md", "plan-review.md", "test-report.md"):
