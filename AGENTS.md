@@ -24,7 +24,7 @@ frontend/           Next.js 14 app router, Tailwind
   app/(auth)/       login, register, ...
   app/(dashboard)/  the product
   lib/api.ts        typed API client (reads `detail` from error bodies)
-docs/               runbook, security audit report, plans/, decisions/, harness/
+docs/               runbook, security audit report, plans/, decisions/, harness/, knowledge/
 .github/workflows/  ci.yml (build, lint, AI review), test.yml (pytest, typecheck)
 ```
 
