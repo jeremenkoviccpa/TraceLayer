@@ -57,3 +57,6 @@ postgres_data/
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Harness run state (active task marker for the Stop contract hook)
+.claude/state/
