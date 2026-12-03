@@ -43,6 +43,7 @@ class GuardTest(unittest.TestCase):
         ("cat .env", "cat backend/.env", "feature_repo"),
         ("echo a secret", "echo $SECRET_KEY", "feature_repo"),
         ("printenv everything", "printenv | sort", "feature_repo"),
+        ("gh auth token printed", "gh auth token", "feature_repo"),
     ]
 
     ALLOWED = [
@@ -56,6 +57,7 @@ class GuardTest(unittest.TestCase):
         ("check a secret is set without printing it", '[ -n "$SECRET_KEY" ] && echo set', "feature_repo"),
         ("token captured, not printed", "GH_TOKEN=$(gh auth token --user me) gh pr list", "feature_repo"),
         ("pytest", "cd backend && pytest tests/ -q", "feature_repo"),
+        ("docs that mention a risky command", "echo 'never run gh auth token in a log' >> notes.md", "feature_repo"),
     ]
 
     def test_blocked(self):

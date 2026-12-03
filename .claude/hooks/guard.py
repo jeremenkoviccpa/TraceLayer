@@ -140,7 +140,8 @@ def check_secrets(command: str, segments: list[list[str]]) -> str | None:
         if name in ("echo", "printf") and re.search(r"\$\{?[A-Za-z_]*" + SECRET_WORDS, " ".join(tokens[1:]), re.IGNORECASE):
             return "this echoes a secret variable. To check it is set, use: [ -n \"$VAR\" ] && echo set"
     # gh auth token prints a live token unless it is captured into a variable
-    if re.search(r"gh\s+auth\s+token", command) and not re.search(r"\$\(\s*(env\s+[^)]*)?gh\s+auth\s+token", command):
+    # (only in command position, so text that merely mentions it, e.g. in docs, passes)
+    if re.search(r"(?:^|[;&|\n]|(?<!\$)\()\s*gh\s+auth\s+token", command):
         return "gh auth token prints a live GitHub token."
     return None
 
