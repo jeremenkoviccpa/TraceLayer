@@ -5,38 +5,81 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { useAuth } from "@/components/auth-provider";
+import { TwoFactorForm } from "@/components/two-factor-form";
+import { api } from "@/lib/api";
 import { Eye, EyeOff, AlertCircle, Users } from "lucide-react";
 
+const NOT_PARTNER_ERROR = "This login is for partner accounts only. Please use the regular sign in.";
+
 export default function PartnerLoginPage() {
-  const { login } = useAuth();
+  const { login, verify2FA, logout } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // 2FA state
+  const [totpStep, setTotpStep] = useState(false);
+  const [totpToken, setTotpToken] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+
+  const resetTotp = () => {
+    setTotpStep(false);
+    setTotpToken("");
+    setTotpCode("");
+  };
+
+  // Runs once the session is fully signed in (password, or password + 2FA).
+  const finishPartnerLogin = async () => {
+    // Verify the user is actually a partner
+    const company = await api.getCompany();
+    if (!company.is_partner_account) {
+      // Clean up the session (tokens and the provider's user)
+      await logout();
+      resetTotp();
+      setError(NOT_PARTNER_ERROR);
+      setLoading(false);
+      return;
+    }
+    router.push("/partner/clients");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      await login(email, password);
-      // Verify the user is actually a partner
-      const { api } = await import("@/lib/api");
-      const company = await api.getCompany();
-      if (!company.is_partner_account) {
-        setError("This login is for partner accounts only. Please use the regular sign in.");
+      const result = await login(email, password);
+      if (result?.requires_2fa && result.totp_token) {
+        setTotpToken(result.totp_token);
+        setTotpStep(true);
         setLoading(false);
-        // Clean up the session
-        await api.logout();
         return;
       }
-      router.push("/partner/clients");
+      await finishPartnerLogin();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Login failed");
       setLoading(false);
     }
+  };
+
+  const handleTotpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      await verify2FA(totpToken, totpCode);
+      await finishPartnerLogin();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Invalid code");
+      setLoading(false);
+    }
+  };
+
+  const handleTotpBack = () => {
+    resetTotp();
+    setError("");
   };
 
   return (
@@ -109,64 +152,75 @@ export default function PartnerLoginPage() {
             <div className="relative flex justify-center"><span className="bg-white px-3 text-xs text-gray-400">or</span></div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm flex items-center gap-2 animate-slide-up">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                {error}
-              </div>
-            )}
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoFocus
-                className="input"
-                placeholder="you@agency.com"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
-              <div className="relative">
-                <input
-                  type={showPw ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="input pr-10"
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPw(!showPw)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                  tabIndex={-1}
-                >
-                  {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-60 transition-colors mt-2"
-            >
-              {loading ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Signing in…
-                </>
-              ) : (
-                "Sign in to Partner Portal"
+          {totpStep ? (
+            <TwoFactorForm
+              code={totpCode}
+              onCodeChange={setTotpCode}
+              error={error}
+              loading={loading}
+              onSubmit={handleTotpSubmit}
+              onBack={handleTotpBack}
+            />
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {error && (
+                <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm flex items-center gap-2 animate-slide-up">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  {error}
+                </div>
               )}
-            </button>
-          </form>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoFocus
+                  className="input"
+                  placeholder="you@agency.com"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
+                <div className="relative">
+                  <input
+                    type={showPw ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    className="input pr-10"
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw(!showPw)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                    tabIndex={-1}
+                  >
+                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-60 transition-colors mt-2"
+              >
+                {loading ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Signing in…
+                  </>
+                ) : (
+                  "Sign in to Partner Portal"
+                )}
+              </button>
+            </form>
+          )}
 
           <p className="text-center text-sm text-gray-500 mt-6">
             Not a partner yet?{" "}
