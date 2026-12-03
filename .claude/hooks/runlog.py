@@ -4,7 +4,7 @@
   runlog.py start   --task ID --step STEP [--agent NAME]
   runlog.py end     --task ID --step STEP [--agent NAME] [--asked N] [--auto-answered N] [--to-human N]
                     [--avg-score X] [--review-rounds N] [--must-fix reviewer=N ...] [--both N]
-                    [--tests-run N] [--tests-passed N] [--tokens N] [--cost-usd X] [--note TEXT]
+                    [--tests-run N] [--tests-passed N] [--tokens N] [--cost-usd X] [--note TEXT] [--start ISO]
   runlog.py summary --task ID        # markdown table for pr.md
 
 `start` also writes .claude/state/active-task.json, which the Stop contract hook reads.
@@ -53,6 +53,8 @@ def cmd_end(a) -> None:
     for item in a.must_fix or []:
         name, _, n = item.partition("=")
         must_fix[name] = int(n)
+    if a.start:  # explicit start wins, e.g. when another task's start replaced the marker
+        start = a.start
     row = {
         "task": a.task,
         "step": a.step,
@@ -127,6 +129,7 @@ def main() -> int:
     e.add_argument("--cost-usd", type=float)
     e.add_argument("--must-fix", nargs="*", help="reviewer=count")
     e.add_argument("--note")
+    e.add_argument("--start", help="ISO time; use when the marker was replaced by another task's start")
     a = p.parse_args()
     {"start": cmd_start, "end": cmd_end, "summary": cmd_summary}[a.cmd](a)
     return 0
