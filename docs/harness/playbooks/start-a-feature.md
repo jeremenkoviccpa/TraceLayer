@@ -11,7 +11,7 @@ Read `plan.md` and push back on anything that looks wrong. Answer any open quest
 
 ```text
 /build risk-register-csv-export
-/ship risk-register-csv-export
+/ship-task risk-register-csv-export
 ```
 
 **Prompt for tools without slash commands:**

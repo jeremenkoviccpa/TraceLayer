@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Stop contract: a /build or /ship session can't stop while its task folder is incomplete.
+"""Stop contract: a /build or /ship-task session can't stop while its task folder is incomplete.
 
 `runlog.py start` writes .claude/state/active-task.json with the task id and step. When the
-session tries to stop during a build or ship step, we check docs/plans/<id>/ against the
+session tries to stop during a build or ship step (/build or /ship-task), we check docs/plans/<id>/ against the
 definition of done in AGENTS.md. If something is missing we block once (exit 2) and say what.
 The second stop attempt goes through, so a human is never stuck in a loop. The marker is never deleted
 here (runlog.py needs its start time); the next runlog.py start replaces it.
@@ -16,6 +16,9 @@ import json
 import os
 import re
 import sys
+
+# runlog step name -> slash command (the step stays "ship" so runs.jsonl stays comparable)
+COMMAND = {"build": "/build", "ship": "/ship-task"}
 
 REQUIRED = {
     "build": ["ticket.md", "grill.md", "plan.md", "plan-review.md", "review.md", "test-report.md"],
@@ -68,7 +71,7 @@ def main() -> int:
     with open(state_path, "w") as f:
         json.dump(state, f)
     print(
-        f"Stop contract (.claude/hooks/stop_contract.py): /{step} {state['task']} is not done. Missing: "
+        f"Stop contract (.claude/hooks/stop_contract.py): {COMMAND[step]} {state['task']} is not done. Missing: "
         + "; ".join(missing)
         + ". Finish these, or tell the human why they can't be done.",
         file=sys.stderr,
