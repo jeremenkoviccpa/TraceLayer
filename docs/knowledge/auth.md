@@ -14,7 +14,8 @@ As of 2026-12-03. Sources are line numbers on `chore/ai-harness-v2`.
 ## Login and 2FA
 - `POST /v1/auth/login`: wrong email or password → 401 `Invalid credentials` (same text for both). `backend/api/v1/auth.py:127-133`
 - If `user.totp_enabled`, login returns `requires_2fa: true` and a `totp_token` instead of real tokens.
-  That `totp_token` is a normal access token with a 5-minute expiry (`auth.py:136-143`): **TL-F003**, see the audit report.
+  That `totp_token` is a normal access token with a 5-minute expiry (`auth.py:136-143`). Harness task `tl-f003`, raised at the
+  tl-f001 plan checkpoint. Not the audit report's TL-F003, which is "MFA not enforced for non-admin users" (report §11.2).
 - `POST /v1/auth/2fa/verify` takes `totp_token` + `code`, accepts a TOTP code (`valid_window=1`) or consumes a backup code,
   then issues access + refresh tokens. `backend/api/v1/auth.py:423-472`
 - Frontend: `lib/api.ts:98-117` (`login`, `verify2FA`), `app/(auth)/login/page.tsx` shows the code step.
