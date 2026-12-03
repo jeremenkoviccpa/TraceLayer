@@ -20,6 +20,7 @@
 7. [Incident Response Checklist](#incident-response-checklist)
 8. [Sentry Error Monitoring](#sentry-error-monitoring)
 9. [Rate-Limit Events](#rate-limit-events)
+10. [2FA Login Tokens](#2fa-login-tokens)
 
 ---
 
@@ -49,6 +50,7 @@ User → Vercel (Next.js) → Railway (FastAPI) → Supabase (Postgres + Storage
 |---------------------------------|----------------------------------------------|
 | `DATABASE_URL`                  | Supabase PostgreSQL connection string        |
 | `SECRET_KEY`                    | JWT signing key (min 32 chars, random)       |
+| `JWT_2FA_PENDING_EXPIRE_MINUTES` | Optional, default `5`. Lifetime of the 2FA pending token (see [2FA Login Tokens](#2fa-login-tokens)); no Railway change needed |
 | `FERNET_KEY`                    | Credential encryption key (Fernet-encoded)   |
 | `RESEND_API_KEY`                | Resend API key for email delivery            |
 | `EMAIL_FROM`                    | Sender address (e.g. noreply@tracelayer.it.com) |
@@ -351,3 +353,19 @@ railway logs | grep -o 'rate_limit_exceeded {.*}' | sed 's/^rate_limit_exceeded 
 **Reading it:** many events from one `client_ip` with `company_id: null` on `/v1/auth/login` points to credential
 stuffing; treat it under the [Incident Response Checklist](#incident-response-checklist) if it persists. Many events for
 one `company_id` points to a misbehaving client or integration in that tenant.
+
+---
+
+## 2FA Login Tokens
+
+For a user with 2FA on, `POST /v1/auth/login` returns `requires_2fa: true` and a `totp_token` whose JWT `type` is
+`2fa_pending` (claims `sub`, `type`, `exp`, `iat`; no `company_id`). Only `POST /v1/auth/2fa/verify` accepts it.
+Every route behind `get_current_user` accepts only `type: access` and answers 401 `Invalid token` to anything else.
+Verify answers 401 `Invalid or expired 2FA token` to any token that isn't a valid `2fa_pending` one.
+See ADR-0002 (`docs/decisions/0002-2fa-pending-token.md`).
+
+- **Lifetime:** `JWT_2FA_PENDING_EXPIRE_MINUTES` (optional, default 5). The token is stateless and can be reused until it
+  expires; verify is limited to 10/minute per client IP (see the `client_ip` note under [Rate-Limit Events](#rate-limit-events)).
+- **Deploy note (tl-f003):** there is no transition window. A user who entered their password in the few minutes before
+  the backend deploy and submits the code after it gets `Invalid or expired 2FA token` and must sign in again with their
+  password. Nothing else changes for signed-in users; access and refresh tokens are unaffected.

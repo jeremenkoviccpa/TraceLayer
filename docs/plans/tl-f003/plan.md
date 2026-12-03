@@ -88,3 +88,14 @@ The register rows are K10 to K18 (already added) plus K19 in step 9.
 - A ticket for single-use pending tokens, per-user attempt caps and TOTP replay protection (Q1.3, K10).
 - Tell the owner that the audit report's auth section (RS256, 15 minutes, blacklist, lockout) doesn't match the code. Don't edit the report (K5, K18).
 - `/ship` proposes the `docs/knowledge/auth.md` update.
+
+## Follow-ups (implementer)
+Small deviations from the steps (behaviour as planned):
+- Step 6: `TwoFactorForm` also takes `onCodeChange`. The plan's prop list had `code` but no setter, and a controlled input needs one. The label is now tied to the input (`htmlFor`/`id`) and the input has `autoComplete="one-time-code"`. The visible text, placeholder and button names are unchanged, so the flow selectors still match.
+- Step 8: `/partner-login` imports `api` statically instead of with `await import(...)`, since `auth-provider` already loads it. If a non-partner finishes 2FA there, the page logs out and goes back to the password form with the partner-only error.
+- Step 4: the two verify-success tests also assert that the login token's `type` is `2fa_pending`. That makes them fail on `main` as the test plan says; otherwise they'd pass on `main`. Checked in a scratch copy with `main`'s `auth.py` + `deps.py`: 11 "fails on main" tests fail (assertions, not errors) and 7 guards pass. With only `deps.py` reverted, exactly the 6 route-rejection tests fail. The settings-default test passed there only because the copy kept the branch's `config.py`; on real `main` the field doesn't exist.
+
+Found, out of scope:
+- `services/email_service._send` logs the recipient address (`to=%s`) when `RESEND_API_KEY` is unset. That conflicts with K6 (no emails in logs).
+- Tests that call `/v1/auth/register` reach the real verification and welcome senders. If a `.env` with `RESEND_API_KEY` were loaded from the cwd, they would send mail. `test_2fa.py` patches only the 2FA senders, per the plan.
+- `frontend/tsconfig.tsbuildinfo` is tracked, so every `tsc` run leaves it modified. It probably belongs in `.gitignore`.
