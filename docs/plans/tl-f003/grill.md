@@ -1,7 +1,7 @@
 # tl-f003 grill
 
 ## Open human questions
-- [ ] Q3.6 — Partner 2FA flow: separate `ui-flow-partner.mjs` (needs CI pattern + runner naming tweak), one combined flow, or local only? — suggested: separate file + small CI/runner tweak (0.55: coverage/scope choice; recommendation conflicts with CI pattern)
+- [x] Q3.6 — Partner 2FA flow: separate `ui-flow-partner.mjs` (needs CI pattern + runner naming tweak), one combined flow, or local only? — suggested: separate file + small CI/runner tweak (0.55: coverage/scope choice; recommendation conflicts with CI pattern) → **human:** separate `ui-flow-partner.mjs`; widen the CI pattern to `ui-flow*.mjs` and put the flow name in the runner's output names (harness change in PR #4)
 - [x] Q1.3 — Pending token: stateless and reusable until expiry, or single-use (stored jti, attempt cap)? — suggested: stateless, follow-up ticket for single-use, attempt caps and TOTP replay (0.6: risk/scope decision, no ADR covers it) → **human:** stateless; follow-up ticket for single-use, attempt caps and TOTP replay
 - [x] Q1.4 — Pending-token lifetime and where it's set? — suggested: 5 min, new setting `jwt_2fa_pending_expire_minutes` (0.6: product/risk decision) → **human:** 5 minutes, new setting `jwt_2fa_pending_expire_minutes` (default 5)
 - [x] Q1.6 — Accept that users mid-2FA at deploy time must re-enter their password (no transition window)? — suggested: yes, at most 5 minutes of logins (0.6: user-facing risk) → **human:** accepted, no transition window
@@ -107,7 +107,7 @@
 | D14a | Fix the missing `AuthProvider.user` after verify here? | D13 | settled: yes (Q1.7, human) |
 | D14b | Add 2FA to /partner-login here? | – | settled: yes (Q1.8, human) |
 | D15 | Backend test strategy | D3, D4, D5 | open |
-| D16 | Playwright flow: mocked API or real backend; field name | D9, D14a | mocked, `totp_token` (Q3.4, Q3.5); partner flow file waiting for human (Q3.6) |
+| D16 | Playwright flow: mocked API or real backend; field name | D9, D14a | mocked, `totp_token` (Q3.4, Q3.5); separate partner flow file (Q3.6, human) |
 | D17 | ADR number (content after D2-D5) | – | number settled (Q1.9) |
 | D18 | Limiter change needed? | – | settled: no (Q2.4) |
 
@@ -133,7 +133,7 @@
 | Q3.3 | Verify: access/refresh-type/missing-type/expired → 401 `Invalid or expired 2FA token`; other texts unchanged? | yes | Yes. Same text as today's decode failure; the login page shows `detail` as is; no frontend code matches on these strings. | `auth.py:430-439,457-459`, `api.ts:59-70`, `login/page.tsx:62-71` | 0.88 | agent |
 | Q3.4 | Mock the API in `ui-flow.mjs`? | mocked | Mocked: the skill supports `context.route`; the CI UI-flows job runs the frontend without a backend. Mock `totp_token` and `/v1/company`. | `ui-check/SKILL.md:37-40,64-65`, `test.yml` ui-flows job, `login/page.tsx:67-69`, K9 | 0.88 | agent |
 | Q3.5 | Can a mocked flow reproduce the D13 bounce? | yes | Yes: `me()` throws client-side without a token and `AuthProvider` doesn't re-run `me` after a client-side push; the guard depends only on `useAuth`. The flow must not reload after verify, or the bug hides. | `api.ts:47-49`, `auth-provider.tsx:26-38`, `app/layout.tsx:191`, `(dashboard)/layout.tsx:199,279-285`, `usePlan.ts:16-23` | 0.80 | agent |
-| Q3.6 | Separate `ui-flow-partner.mjs` for /partner-login? | yes | CI only runs `docs/plans/*/ui-flow.mjs` (`test.yml:100`) and two flows in one folder overwrite `<label>-result.json` (`run-flow.mjs:83`). Options: one combined flow, a separate file plus a CI/runner tweak, or local only. | `run-flow.mjs:21-31,83`, `test.yml:100`, `partner-login/page.tsx:24-37`, `(partner)/layout.tsx:24-35` | 0.55 | **human (open)** |
+| Q3.6 | Separate `ui-flow-partner.mjs` for /partner-login? | yes | CI only runs `docs/plans/*/ui-flow.mjs` (`test.yml:100`) and two flows in one folder overwrite `<label>-result.json` (`run-flow.mjs:83`). Options: one combined flow, a separate file plus a CI/runner tweak, or local only. | `run-flow.mjs:21-31,83`, `test.yml:100`, `partner-login/page.tsx:24-37`, `(partner)/layout.tsx:24-35` | 0.55 | human |
 Answerer note: `docs/TraceLayer_Security_Audit_Report.md:286-294` describes RS256, 15-minute access tokens, a token blacklist and lockout; the code has HS256, 30 minutes and neither. Per K5 the report isn't edited; raise it with the owner.
 
 ## Totals (after round 1)
