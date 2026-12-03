@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     database_url: str
     jwt_access_token_expire_minutes: int = 30
     jwt_refresh_token_expire_days: int = 7
+    jwt_2fa_pending_expire_minutes: int = 5
     fernet_key: str
     supabase_url: str = ""
     supabase_service_key: str = ""
