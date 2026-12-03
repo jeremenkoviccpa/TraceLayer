@@ -30,7 +30,7 @@ flowchart LR
         RV -->|both clean| TS[tester<br/>tests + Playwright flow<br/>desktop · mobile · before · after]
         TS -->|failures| IM
     end
-    B --> S["/ship<br/>pr.md + Run summary<br/>knowledge proposal"]
+    B --> S["/ship-task<br/>pr.md + Run summary<br/>knowledge proposal"]
     S --> PR[Pull request]
     PR --> CI[CI: build · lint · pytest · hook tests · UI flows · AI review comment]
     CI --> H{Human merge}
@@ -38,7 +38,10 @@ flowchart LR
     G -.->|accepted answers| KB
 ```
 
-In one line: `intake → grill (context + Q&A with scores) → plan → plan challenge → build (implement, review panel, test) → ship → CI AI review → human merge`.
+`/ship-task` was called `/ship` until 2026-12-04; it was renamed because Claude Code has a built-in `/ship`. Records of earlier runs
+(`demo-run.md`, the Nov 25 talk track and presentation, `docs/plans/tl-f001*`, `docs/plans/tl-f003`) keep the old name.
+
+In one line: `intake → grill (context + Q&A with scores) → plan → plan challenge → build (implement, review panel, test) → ship-task → CI AI review → human merge`.
 
 ## What changed in v2, and why
 
@@ -66,7 +69,7 @@ In one line: `intake → grill (context + Q&A with scores) → plan → plan cha
 
 | You use | Do this |
 |---|---|
-| **Claude Code** | Run `/intake <issue>`, then `/grill <id>`, `/plan <id>`, `/build <id>` and `/ship <id>`. The subagents, skills and hooks load from `.claude/`. |
+| **Claude Code** | Run `/intake <issue>`, then `/grill <id>`, `/plan <id>`, `/build <id>` and `/ship-task <id>`. The subagents, skills and hooks load from `.claude/`. |
 | **Devin** | Give it the ticket and say: *"Follow AGENTS.md and docs/harness/playbooks/run-a-task-in-devin.md."* It writes the same `docs/plans/<id>/` files and opens a PR, and CI does the rest. |
 | **Argo Helm / Cursor / anything else** | Point it at `AGENTS.md`. For each role, paste the matching `.claude/agents/<role>.md` as the instructions. They're plain markdown. The hooks are plain Python and can be called from any tool that has pre-command hooks. |
 | **No agent** | The playbooks work as guides for a human too. |
@@ -87,9 +90,9 @@ Start with one playbook from `playbooks/`. You don't need the rest to begin.
 | `.claude/agents/reviewer.md` | Panel seat 1: correctness and plan fit. Never edits code. |
 | `.claude/agents/security-reviewer.md` | Panel seat 2, on a different model (`sonnet`): tenancy, auth, secrets, PII, injection |
 | `.claude/agents/tester.md` | Adds tests, runs the suites and the Playwright UI flow → `test-report.md` |
-| `.claude/commands/{intake,grill,plan,build,ship}.md` | The five steps of the flow, as slash commands |
+| `.claude/commands/{intake,grill,plan,build,ship-task}.md` | The five steps of the flow, as slash commands |
 | `.claude/hooks/guard.py` | PreToolUse guard on Bash (see below) |
-| `.claude/hooks/stop_contract.py` | Stop contract for `/build` and `/ship` (see below) |
+| `.claude/hooks/stop_contract.py` | Stop contract for `/build` and `/ship-task` (see below) |
 | `.claude/hooks/runlog.py` | Appends to `docs/harness/runs.jsonl`; prints the Run summary for `pr.md` |
 | `.claude/skills/api-endpoint` | How a route is built here: auth, tenancy, schemas, tests |
 | `.claude/skills/ui-check` | Playwright flow runner: desktop and mobile, before and after, fails on console errors or broken steps |
@@ -122,7 +125,7 @@ It errs on the side of blocking: a command whose text contains SQL like `DROP TA
 text with the editor tool instead.
 
 **Stop contract.** `runlog.py start` marks the active task in `.claude/state/active-task.json` (gitignored). When a `/build` or
-`/ship` session tries to stop, the hook checks `docs/plans/<id>/` for `ticket.md`, `grill.md`, `plan.md`, `plan-review.md`,
+`/ship-task` session tries to stop, the hook checks `docs/plans/<id>/` for `ticket.md`, `grill.md`, `plan.md`, `plan-review.md`,
 `review.md` with no open must-fix, `test-report.md` (and `pr.md` for ship). If something is missing it blocks **once** and
 lists it. The second stop goes through, so nobody gets stuck.
 
@@ -135,7 +138,7 @@ delete `.claude/state/active-task.json`.
 Every command appends one line to `docs/harness/runs.jsonl` through `runlog.py`: task, step, agent, start and end time,
 questions asked / auto-answered (with their average score) / sent to the human, review rounds, must-fix per reviewer and how
 many both found, tests run and passed. `tokens` and `cost_usd` stay `null` unless Claude Code reported them. We never estimate.
-`/ship` pastes `runlog.py summary --task <id>` into `pr.md` as the **Run summary**.
+`/ship-task` pastes `runlog.py summary --task <id>` into `pr.md` as the **Run summary**.
 
 ## CI secret
 

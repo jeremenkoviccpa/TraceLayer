@@ -15,5 +15,5 @@ context from scratch. The answerer checks `decisions.md` first, then the domain 
 - Every line cites a source (`file:line`, ADR, commit). If the code changed and the page didn't, **the code wins**:
   fix the page in the same PR.
 - `/grill` appends accepted answers to `decisions.md` as they happen. A new ADR adds a row too.
-- Domain pages change only through `/ship`'s **knowledge proposal**, which a human approves. Never silently.
+- Domain pages change only through `/ship-task`'s **knowledge proposal**, which a human approves. Never silently.
 - Keep each page under a screen. Link to code; don't copy it.

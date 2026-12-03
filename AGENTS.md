@@ -74,14 +74,14 @@ Rate limits are disabled when `APP_ENV=test` (see `core/limiter.py`). Tests that
 
 ## The harness
 
-`intake → grill (context + Q&A with scores) → plan → plan challenge → build (implement, review panel, test) → ship → CI AI review → human merge`
+`intake → grill (context + Q&A with scores) → plan → plan challenge → build (implement, review panel, test) → ship-task → CI AI review → human merge`
 
 - **Grill:** before planning, a griller asks what the plan depends on and an answerer answers from sources (code, this file,
   `docs/`, ADRs, git history) with a source and a 0–1 score. Score ≥ 0.8 with a source is accepted; anything else, and every
   product, scope, cost or risk decision, goes to a human. No source means "no source found", never a guess.
 - **Knowledge:** `docs/knowledge/` holds short domain pages and `decisions.md`, the register of settled questions. Check it first.
   Propose changes to the domain pages; don't edit them silently.
-- **Hooks:** a guard blocks risky shell commands, and a Stop contract won't let `/build` or `/ship` end with the task folder incomplete.
+- **Hooks:** a guard blocks risky shell commands, and a Stop contract won't let `/build` or `/ship-task` end with the task folder incomplete.
 - **Run log:** every step appends a line to `docs/harness/runs.jsonl`. Never estimate tokens or cost.
 
 Details, diagram and how to turn the hooks off: `docs/harness/README.md`. Copy-paste playbooks: `docs/harness/playbooks/`.
