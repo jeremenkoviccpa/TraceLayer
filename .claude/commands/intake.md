@@ -12,4 +12,6 @@ Create a ticket for: $ARGUMENTS
    - **Problem:** what's wrong, and who notices
    - **Acceptance criteria:** a checklist of things someone can verify
    - **Out of scope**
-4. Print the id and the path. Don't plan or write code yet.
+4. Log it: `python3 .claude/hooks/runlog.py start --task <id> --step intake --agent main` before step 3 and
+   `python3 .claude/hooks/runlog.py end --task <id> --step intake --agent main` after it.
+5. Print the id and the path, and say the next step is `/grill <id>`. Don't plan or write code yet.
