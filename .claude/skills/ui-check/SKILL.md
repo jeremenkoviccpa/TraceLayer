@@ -60,7 +60,8 @@ APP_URL=http://localhost:3000 node .claude/skills/ui-check/run-flow.mjs docs/pla
 ```
 
 The **after** run must pass (exit 0). The **before** run is allowed to fail when the change is a fix; say so in the report.
-Each run writes `<label>-result.json` with the problems it found.
+Each run writes `<label>-<flow>-result.json` with the problems it found, and every screenshot name carries the flow name,
+so several flows can share one folder. A task with more than one flow uses `ui-flow-<name>.mjs` for the extra ones.
 Mocks prove the UI does the right thing with the API contract; backend tests prove the API keeps it. If the flow
 needs the real backend, follow section 1 and read the test account from env vars.
 
@@ -72,5 +73,5 @@ If you couldn't run the app, say so and why. Don't skip it silently.
 
 ## In CI
 
-`.github/workflows/test.yml` job **UI flows** builds the frontend, starts it, runs every `docs/plans/*/ui-flow.mjs`
+`.github/workflows/test.yml` job **UI flows** builds the frontend, starts it, runs every `docs/plans/*/ui-flow*.mjs`
 touched by the PR, and uploads the screenshots as an artifact.
