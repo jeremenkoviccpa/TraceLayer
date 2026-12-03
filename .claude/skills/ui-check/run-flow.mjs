@@ -10,12 +10,12 @@
 //   export async function setup(context) {}            // optional: mock routes, seed storage
 //   export async function run(page, { step, expect }) { // drive the page
 //     await page.goto("/login");
-//     await step("login-form");                         // screenshot <out>/<label>-<device>-01-login-form.png
+//     await step("login-form");                         // screenshot <out>/<label>-<flow>-<device>-01-login-form.png
 //   }
 // `expect(cond, message)` fails the flow with a clear message.
 import { chromium, devices } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { resolve, join, basename } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const args = process.argv.slice(2);
@@ -29,6 +29,8 @@ const out = resolve(opt("--out", "."));
 const label = opt("--label", "after");
 const base = process.env.APP_URL ?? "http://localhost:3000";
 const flow = await import(pathToFileURL(resolve(flowPath)).href);
+// several flows can share one --out folder, so every file name carries the flow name
+const flowName = flow.name ?? basename(flowPath, ".mjs");
 mkdirSync(out, { recursive: true });
 
 const DEVICES = [
@@ -56,7 +58,7 @@ for (const [device, profile] of DEVICES) {
   const shots = [];
   const step = async (stepName) => {
     n += 1;
-    const file = `${label}-${device}-${String(n).padStart(2, "0")}-${stepName}.png`;
+    const file = `${label}-${flowName}-${device}-${String(n).padStart(2, "0")}-${stepName}.png`;
     await page.screenshot({ path: join(out, file), fullPage: true });
     shots.push(file);
   };
@@ -75,10 +77,10 @@ for (const [device, profile] of DEVICES) {
   }
   const ok = !error && problems.length === 0;
   results.push({ device, ok, error, problems, screenshots: shots });
-  console.log(`${ok ? "PASS" : "FAIL"} ${flow.name ?? flowPath} on ${device}${error ? ` - ${error}` : ""}`);
+  console.log(`${ok ? "PASS" : "FAIL"} ${flowName} on ${device}${error ? ` - ${error}` : ""}`);
   for (const p of problems) console.log(`  - ${p}`);
   await context.close();
 }
 await browser.close();
-writeFileSync(join(out, `${label}-result.json`), JSON.stringify({ flow: flow.name, base, results }, null, 2));
+writeFileSync(join(out, `${label}-${flowName}-result.json`), JSON.stringify({ flow: flowName, base, results }, null, 2));
 process.exit(results.every((r) => r.ok) ? 0 : 1);

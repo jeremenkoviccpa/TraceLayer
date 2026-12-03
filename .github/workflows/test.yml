@@ -97,9 +97,9 @@ jobs:
       - name: Find UI flows changed in this PR
         id: flows
         run: |
-          flows=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -E '^docs/plans/[^/]+/ui-flow\.mjs$' || true)
+          flows=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -E '^docs/plans/[^/]+/ui-flow[^/]*\.mjs$' || true)
           echo "flows=$(echo $flows)" >> "$GITHUB_OUTPUT"
-          if [ -z "$flows" ]; then echo "::notice::No docs/plans/*/ui-flow.mjs in this PR; UI flows skipped."; fi
+          if [ -z "$flows" ]; then echo "::notice::No docs/plans/*/ui-flow*.mjs in this PR; UI flows skipped."; fi
       - uses: actions/setup-node@v4
         if: steps.flows.outputs.flows != ''
         with:
