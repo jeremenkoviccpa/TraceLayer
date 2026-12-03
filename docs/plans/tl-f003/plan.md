@@ -17,7 +17,7 @@
 ## Steps
 1. **Setting + helper.**
    - `backend/core/config.py`: add `jwt_2fa_pending_expire_minutes: int = 5` (Q1.4). `.env.example`: add `JWT_2FA_PENDING_EXPIRE_MINUTES=5` under `# JWT`.
-   - `backend/core/security.py`: add `create_2fa_pending_token(user_id, expire_minutes=None)` with claims `sub`, `type: "2fa_pending"`, `exp`, `iat` only. No `company_id`, no `jti` (Q3.1).
+   - `backend/core/security.py`: add `create_2fa_pending_token(user_id, expire_minutes=None)` with claims `sub`, `type: "2fa_pending"`, `exp`, `iat` only. No `company_id`, no `jti` (Q3.1). `exp` and `iat` come from one `now`, so `exp - iat` is exact.
    - Leave `create_access_token` and its `extra_claims` override untouched (Q4.1).
 2. **Login + verify.** `backend/api/v1/auth.py`.
    - Login's 2FA branch calls the helper. The response is unchanged (Q2.2).
@@ -26,8 +26,11 @@
 4. **Backend tests.** New `backend/tests/test_2fa.py`, with cases under **Test plan** (Q4.3, Q4.4).
 5. **UI flows, written before any frontend change** so the before-run hits today's code (Q1.7).
    - Files: `docs/plans/tl-f003/ui-flow.mjs` and `ui-flow-partner.mjs` (Q3.6). The runner and CI changes are already on this branch (`6602fb7`).
-   - Mock with `context.route` (Q3.4, K16). Login returns `totp_token` (Q2.3). Mock verify, `/v1/auth/me`, `/v1/company`, and every `/v1` call the landing page makes: an unmocked call fails the run.
+   - Mock with `context.route` (Q3.4, K16). `setup` registers a catch-all `**/v1/**` route **first**; it records the URL and fulfils 599. Specific mocks registered after it win. `run` ends with `expect(unmocked.length === 0, "unmocked: " + …)`.
+   - Specific mocks: login returns `totp_token` (Q2.3), verify, `/v1/auth/me`, and `/v1/company` with `onboarding_completed: true` and `is_partner_account` (false for `ui-flow`, true for `ui-flow-partner`), plus every other `/v1` call the landing page makes.
+   - After verify, wait for an element that renders only with a user (dashboard nav or user menu; the partner clients heading). Then assert the URL is still `/dashboard` (or `/partner/clients`) once the layout's `getCompany` effects have resolved. A `waitForURL` alone passes on `main`.
    - Never reload after verify (Q3.5).
+   - On the first before-run, check that fulfilled mocks aren't blocked by CORS (`:3000` → `:8000`). If they are, add `access-control-allow-origin: *` and answer `OPTIONS`.
 6. **Provider + shared form.**
    - `frontend/components/auth-provider.tsx`: add `verify2FA(token, code)`, which calls `api.verify2FA` and then `setUser(await api.me())` (Q4.5).
    - New `frontend/components/two-factor-form.tsx` with props `code`, `error`, `loading`, `onSubmit` and `onBack` (Q4.6).
@@ -39,13 +42,13 @@
 9. **Docs.**
    - Write `docs/decisions/0002-2fa-pending-token.md` from the template (Q4.8).
    - Append K19 to `docs/knowledge/decisions.md` ("how is the half-logged-in 2FA state represented", source ADR-0002). K10 to K18 already exist.
-   - `docs/RUNBOOK.md`: add a `JWT_2FA_PENDING_EXPIRE_MINUTES` row to the backend env table, and a short note that users in the middle of 2FA at deploy time must re-enter their password (Q1.6).
+   - `docs/RUNBOOK.md`: add a `JWT_2FA_PENDING_EXPIRE_MINUTES` row marked optional, default 5 (no Railway change needed before deploy), and a short note that users in the middle of 2FA at deploy time must re-enter their password (Q1.6). The same note goes in the PR description.
    - Don't edit `docs/knowledge/auth.md` here. It goes through `/ship`'s knowledge proposal.
 
 ## Risks
 - **Auth (main risk):**
   - The allowlist rejects any token without `type: access`. Q1.1 shows every issuer sets it, including the partner switch.
-  - A regression guard test covers the partner-switch token.
+  - A regression guard test uses the token from the real partner switch.
   - Step 3 must reject before the user lookup and before the `company_id` swap.
 - **Tenancy:** the pending token has no `company_id`. Verify mints from `user.company_id` (Q3.1).
 - **Secrets:**
@@ -60,24 +63,24 @@
 - **Migrations:** none.
 
 ## Test plan
-- **`test_2fa.py` (each case fails on `main`):**
-  - Fixture: register → `/2fa/setup` → `/2fa/enable` with `pyotp`, with the email senders patched (Q4.3).
-  - Login shape: `requires_2fa`, empty access and refresh tokens, `type == "2fa_pending"`, `exp - iat == 300`.
-  - A pending token → 401 on `GET /v1/auth/me`, on `POST /v1/auth/2fa/disable` with the real password (2FA stays on), on `GET /v1/org/invites` and on `GET /v1/partner/clients`.
-  - Verify → 401 for an access token, an expired pending token (`expire_minutes=-1`), a token with no type, and a token signed with the wrong key.
-  - Success with TOTP. Success with a backup code, and reusing that backup code → 401.
-- **Regression guards (pass before and after):** non-2FA login, refresh, and an access token with a `partner_id` claim on `/me`.
+- **`test_2fa.py` fixture:** register → `/2fa/setup` → `/2fa/enable` with `pyotp`, email senders patched (Q4.3). Route-rejection tests use the `totp_token` from the real `POST /v1/auth/login`, not the helper.
+- **Fails on `main`:**
+  - Login shape: `requires_2fa`, empty access and refresh tokens, `type == "2fa_pending"`, `exp - iat == settings.jwt_2fa_pending_expire_minutes * 60`. Separately, `Settings` default is 5.
+  - The login pending token → 401 on `GET /v1/auth/me`, `POST /v1/auth/2fa/disable` with the real password (2FA stays on), `POST /v1/auth/2fa/setup` (stored secret unchanged), `POST /v1/auth/2fa/backup-codes` with the password, `GET /v1/org/invites`, `GET /v1/partner/clients`.
+  - Verify with an access token, and with a token with no `type`: both with `sub` = the 2FA-enabled user and a valid `pyotp.TOTP(secret).now()`. Assert 401 **and** `detail == "Invalid or expired 2FA token"`.
+  - Verify success via the pending token from login, with TOTP and with a backup code.
+- **Regression guards (pass before and after):** verify with a wrong-key token, an expired pending token (`expire_minutes=-1`), backup-code reuse → 401; non-2FA login; refresh; the real `GET /v1/partner/clients/{id}/switch` (partner company and client set up via `db`), whose token gets 200 on `/me` with the client `company_id`.
 - **Commands:** `cd backend && pytest tests/ -q && ruff check .` and `cd frontend && npx tsc --noEmit && npm run build`.
-- **UI:** run `node .claude/skills/ui-check/run-flow.mjs <flow> --label before` and `--label after` for both flows, on desktop and mobile.
-  - Before: `ui-flow` is expected to bounce to /login after verify, and `ui-flow-partner` to fail at the 2FA step.
-  - After: both flows end on `/dashboard` (or `/partner/clients`). `ui-flow` also covers login without 2FA and the Back button.
+- **UI:** `node .claude/skills/ui-check/run-flow.mjs <flow> --label before` and `--label after` for both flows, desktop and mobile.
+  - Expected before failures, checked by the tester in `before-*-result.json`: `ui-flow` fails the "still on /dashboard" expectation after the verify mock was called; `ui-flow-partner` fails because the 2FA form never appears. Any other before failure (mock, selector, CORS, unmocked URL) is a broken flow, not a pass.
+  - After: both flows end on `/dashboard` (or `/partner/clients`) with no unmocked calls. `ui-flow` also covers login without 2FA and the Back button.
 
 ## Decision record
 ADR-0002 `docs/decisions/0002-2fa-pending-token.md`:
 - A separate token type, `2fa_pending`, and an allowlist in `get_current_user`.
 - Stateless, 5 minutes, set by a setting.
 - No transition window.
-- Rejected alternatives: single-use tokens and a denylist.
+- Deferred: single-use tokens (Q1.3, K10, follow-up ticket). Rejected: a denylist.
 
 The register rows are K10 to K18 (already added) plus K19 in step 9.
 
