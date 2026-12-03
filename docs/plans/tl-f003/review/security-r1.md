@@ -1,0 +1,12 @@
+## Verdict: clean
+## Must-fix
+(none)
+## Nice-to-have
+- [ ] backend/api/v1/auth.py:433-447 — verify has no per-token or per-user attempt cap, so a stolen pending token plus backup-code guessing is limited only by 10/min per IP. Accepted risk in grill.md/ADR-0002 (stateless token, 5 min); noted only.
+- [ ] backend/api/v1/auth.py:150-ish — login's 2FA-pending response and verify use different 401 details ("Invalid 2FA state" vs "Invalid or expired 2FA token"). "Invalid 2FA state" only appears after a valid signed pending token, so it is not an enumeration oracle. No action.
+## Security check
+1. Secrets: clean. SECRET_KEY unchanged; new setting JWT_2FA_PENDING_EXPIRE_MINUTES=5 is non-secret and in .env.example. Playwright mocks use fake unsigned JWTs, "not-a-real-password-1", example.com emails, code 123456. Screenshot result JSON holds only CSP console noise. No real tokens/emails in docs.
+2. Tenancy: clean. Pending token carries no company_id. verify loads the user by sub from a signature-verified token and mints the access token's company_id from the DB row, not from the body or token. No customer-data queries are added.
+3. Authz: clean. Decode paths for the app secret: core/deps.py get_current_user (now allowlists type=="access", before user lookup), core/limiter.py (already requires type=="access", otherwise no tenant), and auth.py verify (requires type=="2fa_pending" after catching JWTError only). sso_service jwt.decode is for IdP claims, unrelated. So a pending token cannot reach any route except verify, and access, partner-switch (access + partner_id), and refresh (opaque hash, not a JWT) cannot be used at verify. All create_access_token callers set type "access"; the partner switch extra_claims cannot override type. Alg pinned to HS256. Pending token is exp/iat-bound, 5 min. Pending token is stateless/reusable until expiry: accepted. Audit: closes TL-F003 as scoped (pending token no longer usable as a bearer).
+4. Logs and errors: clean. No new logging of tokens/codes/emails; limiter logs exclude headers/body. Error details are generic and uniform for bad, expired, wrong-type or malformed tokens at verify. Frontend: the pending token lives only in React state (login/partner-login pages), not in localStorage/sessionStorage; api.verify2FA calls with auth=false and stores only the returned access/refresh tokens; the Playwright flow asserts no tokens are stored after the password step and that the pending token is never sent to /auth/me. Back clears flow state per the flow script.
+Tests: backend suite 96 passed.
