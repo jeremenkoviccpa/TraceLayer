@@ -1,11 +1,12 @@
 # tl-f003 grill
 
 ## Open human questions
-- [ ] Q1.3 — Pending token: stateless and reusable until expiry, or single-use (stored jti, attempt cap)? — suggested: stateless, follow-up ticket for single-use, attempt caps and TOTP replay (0.6: risk/scope decision, no ADR covers it)
-- [ ] Q1.4 — Pending-token lifetime and where it's set? — suggested: 5 min, new setting `jwt_2fa_pending_expire_minutes` (0.6: product/risk decision)
-- [ ] Q1.6 — Accept that users mid-2FA at deploy time must re-enter their password (no transition window)? — suggested: yes, at most 5 minutes of logins (0.6: user-facing risk)
-- [ ] Q1.7 — Does a 2FA user bounce back to /login after verify today (AuthProvider.user never set)? — suggested: probably yes; confirm with the Playwright before-run (0.78: read from code, not run)
-- [ ] Q1.8 — Fix /partner-login's missing 2FA branch in this ticket? — suggested: no, follow-up ticket (0.6: scope decision)
+- [ ] Q3.6 — Partner 2FA flow: separate `ui-flow-partner.mjs` (needs CI pattern + runner naming tweak), one combined flow, or local only? — suggested: separate file + small CI/runner tweak (0.55: coverage/scope choice; recommendation conflicts with CI pattern)
+- [x] Q1.3 — Pending token: stateless and reusable until expiry, or single-use (stored jti, attempt cap)? — suggested: stateless, follow-up ticket for single-use, attempt caps and TOTP replay (0.6: risk/scope decision, no ADR covers it) → **human:** stateless; follow-up ticket for single-use, attempt caps and TOTP replay
+- [x] Q1.4 — Pending-token lifetime and where it's set? — suggested: 5 min, new setting `jwt_2fa_pending_expire_minutes` (0.6: product/risk decision) → **human:** 5 minutes, new setting `jwt_2fa_pending_expire_minutes` (default 5)
+- [x] Q1.6 — Accept that users mid-2FA at deploy time must re-enter their password (no transition window)? — suggested: yes, at most 5 minutes of logins (0.6: user-facing risk) → **human:** accepted, no transition window
+- [x] Q1.7 — Does a 2FA user bounce back to /login after verify today (AuthProvider.user never set)? — suggested: probably yes; confirm with the Playwright before-run (0.78: read from code, not run) → **human:** fix the bounce in this ticket; the tester confirms it with the Playwright before-run
+- [x] Q1.8 — Fix /partner-login's missing 2FA branch in this ticket? — suggested: no, follow-up ticket (0.6: scope decision) → **human:** fix /partner-login's 2FA step in this ticket too
 
 ## Context
 
@@ -90,38 +91,49 @@
 ## Decision tree
 | Node | Question | Depends on | Status |
 |---|---|---|---|
-| D1 | Pending token single-use or stateless? | – | waiting for human (Q1.3) |
-| D2 | Pending-token claims (`type: 2fa_pending`; keep `company_id`? add `iat`/`jti`?) | D1 | open |
-| D3 | Lifetime, constant or setting | – | waiting for human (Q1.4) |
+| D1 | Pending token single-use or stateless? | – | settled: stateless (Q1.3, human) |
+| D2 | Pending-token claims | D1 | settled: sub, type, exp, iat (Q3.1) |
+| D3 | Lifetime, constant or setting | – | settled: 5 min setting (Q1.4, human) |
 | D4 | Mint/decode API: `create_2fa_pending_token`, typed decode, stop `extra_claims` overriding `type` | D2 | open |
-| D5 | Which layer rejects it on normal routes (allowlist `type == "access"` in `get_current_user`?) | D6, D7 | open, unblocked |
+| D5 | Which layer rejects it on normal routes | D6, D7 | settled: allowlist in `get_current_user` (Q2.1) |
 | D6 | Does every token `get_current_user` accepts today carry `type: access`? | – | settled (Q1.1) |
 | D7 | Any other consumer of our HS256 JWT? | – | settled (Q1.2) |
-| D8 | 401 `detail` texts per case | D5 | open |
-| D9 | API contract: keep `totp_token` field name; `access_token`/`refresh_token` stay `""`? | D10 | open, unblocked |
+| D8 | 401 `detail` texts per case | D5 | settled: reuse existing texts (Q3.2, Q3.3) |
+| D9 | API contract | D10 | settled: unchanged shape, `totp_token` name (Q2.2, Q2.3) |
 | D10 | Do frontend and backend deploy separately? | – | settled (Q1.5) |
-| D11 | Reject old-style tokens at deploy, no transition window? | – | waiting for human (Q1.6) |
+| D11 | Reject old-style tokens at deploy, no transition window? | – | settled: yes (Q1.6, human) |
 | D12 | Frontend changes | D8, D9, D14a | open |
-| D13 | Does a 2FA user reach /dashboard after verify today? | – | waiting for human (Q1.7) |
-| D14a | Fix the missing `AuthProvider.user` after verify here? | D13 | open |
-| D14b | Add 2FA to /partner-login here? | – | waiting for human (Q1.8) |
+| D13 | Does a 2FA user reach /dashboard after verify today? | – | settled: treat as broken, fix it; before-run confirms (Q1.7, human) |
+| D14a | Fix the missing `AuthProvider.user` after verify here? | D13 | settled: yes (Q1.7, human) |
+| D14b | Add 2FA to /partner-login here? | – | settled: yes (Q1.8, human) |
 | D15 | Backend test strategy | D3, D4, D5 | open |
-| D16 | Playwright flow: mocked API or real backend; field name | D9, D14a | open |
+| D16 | Playwright flow: mocked API or real backend; field name | D9, D14a | mocked, `totp_token` (Q3.4, Q3.5); partner flow file waiting for human (Q3.6) |
 | D17 | ADR number (content after D2-D5) | – | number settled (Q1.9) |
+| D18 | Limiter change needed? | – | settled: no (Q2.4) |
 
 ## Q&A
 | # | Question | Recommended | Answer | Source | Score | Accepted by |
 |---|---|---|---|---|---|---|
 | Q1.1 | Does every token `get_current_user` accepts today carry `type: "access"`? | yes → allowlist is safe | Yes. All JWTs come from `create_access_token`, which hard-sets `type`; the only non-test `extra_claims` is `partner_id`. Allowlisting `type == "access"` rejects no valid token. | `backend/core/security.py:21-38`; issuers `auth.py:92,137,145,178,461`, `auth_google.py:122`, `auth_sso.py:196`, `org.py:238`, `partner.py:226-231`; `limiter.py:46`; K7; commit `dbc022a` | 0.93 | agent |
 | Q1.2 | Does anything besides `get_current_user`, the limiter and verify accept our HS256 JWT? | no | No. Ingest hashes an API key; public token routes compare random DB tokens; SSO decodes third-party OIDC tokens; no middleware reads Authorization. | `deps.py:23`, `limiter.py:40`, `auth.py:431`, `ingest.py:28-55`, `training.py:324-327`, `audit_engagements.py:163-170`, `vendor_questionnaires.py:163-170`, `sso_service.py:81-95`, `main.py:162-171` | 0.92 | agent |
-| Q1.3 | Single-use or stateless pending token? | stateless + follow-up | No source decides. No jti table, no per-user lockout in code (the audit report claims one; code wins); 10/minute per IP, maybe the proxy IP. | `limiter.py:17`, `auth.py:128,424,445`, `RUNBOOK.md:326-328`, audit report `:294` | 0.6 | **human (open)** |
-| Q1.4 | Lifetime and where set? | 5 min, new setting | No source decides. Today 5 min hard-coded; only lifetime setting is `jwt_access_token_expire_minutes`. | `auth.py:137`, `config.py:8-9`, `ticket.md:9` | 0.6 | **human (open)** |
+| Q1.3 | Single-use or stateless pending token? | stateless + follow-up | No source decides. No jti table, no per-user lockout in code (the audit report claims one; code wins); 10/minute per IP, maybe the proxy IP. | `limiter.py:17`, `auth.py:128,424,445`, `RUNBOOK.md:326-328`, audit report `:294` | 0.6 | human |
+| Q1.4 | Lifetime and where set? | 5 min, new setting | No source decides. Today 5 min hard-coded; only lifetime setting is `jwt_access_token_expire_minutes`. | `auth.py:137`, `config.py:8-9`, `ticket.md:9` | 0.6 | human |
 | Q1.5 | Do frontend and backend deploy separately? | yes → keep API shape | Yes: Vercel and Railway, each auto-deploys from main; open tabs keep old bundles. Keep the `totp_token` request/response shape; the frontend never decodes JWTs. | `RUNBOOK.md:30-31,202-204,217-219`, `schemas/auth.py:23-28,76-78`, `api.ts:98-118` | 0.85 | agent |
-| Q1.6 | No transition window at deploy? | yes | No source decides. Impact: only users who logged in in the 5 minutes before deploy; they see "Invalid or expired 2FA token" and go back to login. | `auth.py:137,430-433`, `login/page.tsx:24,62-71,200-206`, `api.ts:59-70` | 0.6 | **human (open)** |
-| Q1.7 | Does a 2FA user bounce to /login after verify today? | probably; confirm by running | From code, yes: `AuthProvider.user` stays null, the dashboard guard replaces to /login. Not run. | `auth-provider.tsx:26-38`, `login/page.tsx:62-69`, `api.ts:111-118`, `app/layout.tsx:191`, `(dashboard)/layout.tsx:199,279-281`, `(partner)/layout.tsx:18-26` | 0.78 | **human (open)** |
-| Q1.8 | Fix /partner-login's 2FA here? | no, follow-up | No source decides. It breaks for 2FA users today; the ticket's scope is ambiguous on it. | `partner-login/page.tsx:19-40`, `api.ts:47-49`, `ticket.md:26,30-33` | 0.6 | **human (open)** |
+| Q1.6 | No transition window at deploy? | yes | No source decides. Impact: only users who logged in in the 5 minutes before deploy; they see "Invalid or expired 2FA token" and go back to login. | `auth.py:137,430-433`, `login/page.tsx:24,62-71,200-206`, `api.ts:59-70` | 0.6 | human |
+| Q1.7 | Does a 2FA user bounce to /login after verify today? | probably; confirm by running | From code, yes: `AuthProvider.user` stays null, the dashboard guard replaces to /login. Not run. | `auth-provider.tsx:26-38`, `login/page.tsx:62-69`, `api.ts:111-118`, `app/layout.tsx:191`, `(dashboard)/layout.tsx:199,279-281`, `(partner)/layout.tsx:18-26` | 0.78 | human |
+| Q1.8 | Fix /partner-login's 2FA here? | no, follow-up | No source decides. It breaks for 2FA users today; the ticket's scope is ambiguous on it. | `partner-login/page.tsx:19-40`, `api.ts:47-49`, `ticket.md:26,30-33` | 0.6 | human |
 | Q1.9 | ADR number? | ADR-0002 | ADR-0002: only 0000 and 0001 exist on any branch. | `docs/decisions/`, `git ls-tree` on all branches | 0.90 | agent |
 
+| Q2.1 | Type check as an allowlist (`type != "access"`, incl. missing → 401) in `get_current_user`, right after decode? | yes | Yes. Check before the user lookup (`deps.py:27`); `get_current_admin`/`get_current_partner`/`require_growth` inherit it. Note: `extra_claims` is applied after `type` (`security.py:36-37`), so the pending token needs an explicit type, best via a dedicated helper. | `deps.py:22-31,46-60`, `security.py:30-38`, `limiter.py:46-47`, K7, Q1.1 | 0.88 | agent |
+| Q2.2 | Keep the 2FA login response `TokenResponse(access_token="", refresh_token="", requires_2fa=True, totp_token=…)` unchanged? | yes | Yes. Only the claims inside `totp_token` change; old bundles read `requires_2fa` + `totp_token`. | `auth.py:135-143`, `schemas/auth.py:23-28`, `api.ts:98-109`, `login/page.tsx:47-48`, Q1.5 | 0.90 | agent |
+| Q2.3 | Keep the field name `totp_token` (no `pending_token` alias)? | yes | Yes. Only `totp_token` is used in backend and frontend; the skill's `pending_token` is an illustrative mock. The ui-flow mock must return `totp_token`. | `schemas/auth.py:28,76-78`, `api.ts:105,114`, `login/page.tsx:47`, `ui-check/SKILL.md:39` | 0.90 | agent |
+| Q2.4 | Does the limiter need a change for pending tokens? | no | No. Buckets are keyed by IP only; tenant fields only appear in the 429 log, and non-access tokens already give `(None, None)`. | `limiter.py:18,46-47,70-84`, `test_rate_limit.py:115-142` | 0.92 | agent |
+| Q3.1 | Pending-token claims? | `sub`, `type: "2fa_pending"`, `exp`, `iat`; no `company_id`, no `jti` | Yes. Verify reads only `sub` and mints from `user.company_id`; stateless means no `jti`. Needs its own helper, since `create_access_token` requires `company_id` and lets `extra_claims` overwrite `type`. | `auth.py:435-439,461`, `security.py:21-38`, `deps.py:36-41`, Q1.3 | 0.86 | agent |
+| Q3.2 | `get_current_user` with a non-access type → 401 `Invalid token`? | yes, same text | Yes. Same text as any decode failure; users never see it (authenticated 401 → refresh → /login). Real refresh tokens are opaque strings, not JWTs. | `deps.py:22-31`, `api.ts:59-64`, `security.py:45-49`, `test_rate_limit.py:115-116` | 0.87 | agent |
+| Q3.3 | Verify: access/refresh-type/missing-type/expired → 401 `Invalid or expired 2FA token`; other texts unchanged? | yes | Yes. Same text as today's decode failure; the login page shows `detail` as is; no frontend code matches on these strings. | `auth.py:430-439,457-459`, `api.ts:59-70`, `login/page.tsx:62-71` | 0.88 | agent |
+| Q3.4 | Mock the API in `ui-flow.mjs`? | mocked | Mocked: the skill supports `context.route`; the CI UI-flows job runs the frontend without a backend. Mock `totp_token` and `/v1/company`. | `ui-check/SKILL.md:37-40,64-65`, `test.yml` ui-flows job, `login/page.tsx:67-69`, K9 | 0.88 | agent |
+| Q3.5 | Can a mocked flow reproduce the D13 bounce? | yes | Yes: `me()` throws client-side without a token and `AuthProvider` doesn't re-run `me` after a client-side push; the guard depends only on `useAuth`. The flow must not reload after verify, or the bug hides. | `api.ts:47-49`, `auth-provider.tsx:26-38`, `app/layout.tsx:191`, `(dashboard)/layout.tsx:199,279-285`, `usePlan.ts:16-23` | 0.80 | agent |
+| Q3.6 | Separate `ui-flow-partner.mjs` for /partner-login? | yes | CI only runs `docs/plans/*/ui-flow.mjs` (`test.yml:100`) and two flows in one folder overwrite `<label>-result.json` (`run-flow.mjs:83`). Options: one combined flow, a separate file plus a CI/runner tweak, or local only. | `run-flow.mjs:21-31,83`, `test.yml:100`, `partner-login/page.tsx:24-37`, `(partner)/layout.tsx:24-35` | 0.55 | **human (open)** |
 Answerer note: `docs/TraceLayer_Security_Audit_Report.md:286-294` describes RS256, 15-minute access tokens, a token blacklist and lockout; the code has HS256, 30 minutes and neither. Per K5 the report isn't edited; raise it with the owner.
 
 ## Totals (after round 1)
