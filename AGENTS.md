@@ -24,7 +24,7 @@ frontend/           Next.js 14 app router, Tailwind
   app/(auth)/       login, register, ...
   app/(dashboard)/  the product
   lib/api.ts        typed API client (reads `detail` from error bodies)
-docs/               runbook, security audit report, plans/, decisions/, harness/
+docs/               runbook, security audit report, plans/, decisions/, harness/, knowledge/
 .github/workflows/  ci.yml (build, lint, AI review), test.yml (pytest, typecheck)
 ```
 
@@ -67,9 +67,21 @@ Rate limits are disabled when `APP_ENV=test` (see `core/limiter.py`). Tests that
 2. Lint is clean: `ruff check .`.
 3. New behaviour has a test. A UI change has a desktop and mobile screenshot.
 4. Docs are updated: README, the runbook, or the relevant `docs/` page.
-5. The task folder `docs/plans/<id>/` has `ticket.md`, `plan.md`, `review.md` and `test-report.md`. Any lasting design choice gets an ADR in `docs/decisions/`.
-6. The reviewer has no open must-fix items.
+5. The task folder `docs/plans/<id>/` has `ticket.md`, `grill.md` (no open human questions), `plan.md`, `plan-review.md`,
+   `review.md` and `test-report.md`. Any lasting design choice gets an ADR in `docs/decisions/` and a row in `docs/knowledge/decisions.md`.
+6. Both panel reviewers (reviewer and security-reviewer) have no open must-fix items. Only a reviewer ticks an item off.
+7. A UI change has an automated Playwright flow (`docs/plans/<id>/ui-flow.mjs`), not a manual checklist.
 
 ## The harness
 
-How tasks flow from ticket to merged PR: `docs/harness/README.md`. Copy-paste playbooks: `docs/harness/playbooks/`.
+`intake → grill (context + Q&A with scores) → plan → plan challenge → build (implement, review panel, test) → ship-task → CI AI review → human merge`
+
+- **Grill:** before planning, a griller asks what the plan depends on and an answerer answers from sources (code, this file,
+  `docs/`, ADRs, git history) with a source and a 0–1 score. Score ≥ 0.8 with a source is accepted; anything else, and every
+  product, scope, cost or risk decision, goes to a human. No source means "no source found", never a guess.
+- **Knowledge:** `docs/knowledge/` holds short domain pages and `decisions.md`, the register of settled questions. Check it first.
+  Propose changes to the domain pages; don't edit them silently.
+- **Hooks:** a guard blocks risky shell commands, and a Stop contract won't let `/build` or `/ship-task` end with the task folder incomplete.
+- **Run log:** every step appends a line to `docs/harness/runs.jsonl`. Never estimate tokens or cost.
+
+Details, diagram and how to turn the hooks off: `docs/harness/README.md`. Copy-paste playbooks: `docs/harness/playbooks/`.

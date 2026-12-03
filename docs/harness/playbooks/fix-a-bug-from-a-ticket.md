@@ -11,7 +11,7 @@ Ask the planner for a **failing test first**: the plan's first step should be a 
 
 ```text
 /build gh-142
-/ship gh-142
+/ship-task gh-142
 ```
 
 **Prompt for any tool:**

@@ -73,3 +73,69 @@ jobs:
       - name: Type check
         working-directory: frontend
         run: npx tsc --noEmit
+
+  harness-hooks:
+    name: Harness hooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Guard and Stop contract tests
+        run: python -m unittest discover -s .claude/hooks -v
+
+  ui-flows:
+    name: UI flows (Playwright, desktop + mobile)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Find UI flows changed in this PR
+        id: flows
+        run: |
+          flows=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -E '^docs/plans/[^/]+/ui-flow[^/]*\.mjs$' || true)
+          echo "flows=$(echo $flows)" >> "$GITHUB_OUTPUT"
+          if [ -z "$flows" ]; then echo "::notice::No docs/plans/*/ui-flow*.mjs in this PR; UI flows skipped."; fi
+      - uses: actions/setup-node@v4
+        if: steps.flows.outputs.flows != ''
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            .claude/skills/ui-check/package-lock.json
+      - name: Build and start the frontend
+        if: steps.flows.outputs.flows != ''
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+          # Same placeholder as ci.yml until capture-lead builds its client lazily (tl-f002). Not a secret.
+          RESEND_API_KEY: re_ci_build_placeholder
+        run: |
+          npm ci
+          npm run build
+          (npx next start -p 3000 > ../next.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/login > /dev/null && exit 0; sleep 2; done
+          cat ../next.log; exit 1
+      - name: Run the flows
+        if: steps.flows.outputs.flows != ''
+        env:
+          APP_URL: http://localhost:3000
+        run: |
+          cd .claude/skills/ui-check && npm ci && npx playwright install --with-deps chromium && cd -
+          status=0
+          for flow in ${{ steps.flows.outputs.flows }}; do
+            out="ci-screenshots/$(basename "$(dirname "$flow")")"
+            node .claude/skills/ui-check/run-flow.mjs "$flow" --out "$out" --label ci || status=1
+          done
+          exit $status
+      - name: Upload screenshots
+        if: always() && steps.flows.outputs.flows != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-flow-screenshots
+          path: ci-screenshots/
