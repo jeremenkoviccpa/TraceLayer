@@ -1,0 +1,38 @@
+{
+  "flow": "login-2fa",
+  "base": "http://localhost:3100",
+  "results": [
+    {
+      "device": "desktop",
+      "ok": false,
+      "error": "expectation failed: still on /dashboard after the verify mock was called (verify calls: 1, now on /login)",
+      "problems": [
+        "console: Loading the script 'https://va.vercel-scripts.com/v1/script.debug.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://client.crisp.chat https://*.paddle.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+        "console: Loading the script 'https://va.vercel-scripts.com/v1/speed-insights/script.debug.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://client.crisp.chat https://*.paddle.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
+      ],
+      "screenshots": [
+        "before-login-2fa-desktop-01-login-form.png",
+        "before-login-2fa-desktop-02-no-2fa-dashboard.png",
+        "before-login-2fa-desktop-03-2fa-form.png",
+        "before-login-2fa-desktop-04-after-verify.png",
+        "before-login-2fa-desktop-05-failure.png"
+      ]
+    },
+    {
+      "device": "mobile",
+      "ok": false,
+      "error": "expectation failed: still on /dashboard after the verify mock was called (verify calls: 1, now on /login)",
+      "problems": [
+        "console: Loading the script 'https://va.vercel-scripts.com/v1/script.debug.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://client.crisp.chat https://*.paddle.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+        "console: Loading the script 'https://va.vercel-scripts.com/v1/speed-insights/script.debug.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://client.crisp.chat https://*.paddle.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
+      ],
+      "screenshots": [
+        "before-login-2fa-mobile-01-login-form.png",
+        "before-login-2fa-mobile-02-no-2fa-dashboard.png",
+        "before-login-2fa-mobile-03-2fa-form.png",
+        "before-login-2fa-mobile-04-after-verify.png",
+        "before-login-2fa-mobile-05-failure.png"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from jose import JWTError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +10,7 @@ from core.database import get_db
 from core.deps import get_current_user
 from core.limiter import rate_limit
 from core.security import (
+    create_2fa_pending_token,
     create_access_token,
     create_refresh_token,
     decode_access_token,
@@ -132,9 +134,10 @@ async def login(request: Request, body: LoginRequest, db: AsyncSession = Depends
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    # If 2FA is enabled, return a short-lived totp_token instead of full tokens
+    # If 2FA is enabled, return a short-lived 2fa_pending token instead of full tokens.
+    # Only /2fa/verify accepts it; get_current_user rejects it.
     if user.totp_enabled:
-        totp_token = create_access_token(str(user.id), str(user.company_id), expire_minutes=5)
+        totp_token = create_2fa_pending_token(str(user.id))
         return TokenResponse(
             access_token="",
             refresh_token="",
@@ -429,7 +432,9 @@ async def verify_2fa(request: Request, body: TwoFAVerifyRequest, db: AsyncSessio
 
     try:
         payload = decode_access_token(body.totp_token)
-    except Exception:
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid or expired 2FA token")
+    if payload.get("type") != "2fa_pending":
         raise HTTPException(status_code=401, detail="Invalid or expired 2FA token")
 
     user_id = payload.get("sub")

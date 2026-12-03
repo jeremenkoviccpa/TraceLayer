@@ -10,6 +10,7 @@ interface AuthCtx {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<{ requires_2fa?: boolean; totp_token?: string }>;
+  verify2FA: (totpToken: string, code: string) => Promise<void>;
   register: (email: string, password: string, companyName: string, accountType?: "company" | "partner") => Promise<void>;
   logout: () => Promise<void>;
   switchToClient: (switchResponse: PartnerSwitchResponse) => Promise<void>;
@@ -37,6 +38,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return result;
   };
 
+  // Second step of a 2FA login: trade the pending token + code for real tokens,
+  // then load the user so route guards see a signed-in session without a reload.
+  const verify2FA = async (totpToken: string, code: string) => {
+    await api.verify2FA(totpToken, code);
+    setUser(await api.me());
+  };
+
   const register = async (email: string, password: string, companyName: string, accountType: "company" | "partner" = "company") => {
     await api.register(email, password, companyName, accountType);
     setUser(await api.me());
@@ -62,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, switchToClient, exitClientContext }}>
+    <AuthContext.Provider value={{ user, loading, login, verify2FA, register, logout, switchToClient, exitClientContext }}>
       {children}
     </AuthContext.Provider>
   );

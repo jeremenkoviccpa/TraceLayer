@@ -1,0 +1,34 @@
+{
+  "flow": "partner-login-2fa",
+  "base": "http://localhost:3100",
+  "results": [
+    {
+      "device": "desktop",
+      "ok": false,
+      "error": "expectation failed: the 2FA code form appears on /partner-login after a requires_2fa login (login calls: 1, error shown: \"Not authenticated\")",
+      "problems": [
+        "console: Loading the script 'https://va.vercel-scripts.com/v1/script.debug.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://client.crisp.chat https://*.paddle.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+        "console: Loading the script 'https://va.vercel-scripts.com/v1/speed-insights/script.debug.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://client.crisp.chat https://*.paddle.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
+      ],
+      "screenshots": [
+        "before-partner-login-2fa-desktop-01-nonpartner-login-form.png",
+        "before-partner-login-2fa-desktop-02-no-2fa-form.png",
+        "before-partner-login-2fa-desktop-03-failure.png"
+      ]
+    },
+    {
+      "device": "mobile",
+      "ok": false,
+      "error": "expectation failed: the 2FA code form appears on /partner-login after a requires_2fa login (login calls: 1, error shown: \"Not authenticated\")",
+      "problems": [
+        "console: Loading the script 'https://va.vercel-scripts.com/v1/script.debug.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://client.crisp.chat https://*.paddle.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+        "console: Loading the script 'https://va.vercel-scripts.com/v1/speed-insights/script.debug.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://client.crisp.chat https://*.paddle.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
+      ],
+      "screenshots": [
+        "before-partner-login-2fa-mobile-01-nonpartner-login-form.png",
+        "before-partner-login-2fa-mobile-02-no-2fa-form.png",
+        "before-partner-login-2fa-mobile-03-failure.png"
+      ]
+    }
+  ]
+}

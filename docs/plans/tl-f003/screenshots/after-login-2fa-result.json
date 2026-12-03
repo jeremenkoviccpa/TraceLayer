@@ -1,0 +1,36 @@
+{
+  "flow": "login-2fa",
+  "base": "http://localhost:3300",
+  "results": [
+    {
+      "device": "desktop",
+      "ok": true,
+      "error": null,
+      "problems": [],
+      "screenshots": [
+        "after-login-2fa-desktop-01-login-form.png",
+        "after-login-2fa-desktop-02-no-2fa-dashboard.png",
+        "after-login-2fa-desktop-03-2fa-form.png",
+        "after-login-2fa-desktop-04-after-verify.png",
+        "after-login-2fa-desktop-05-back-to-password.png",
+        "after-login-2fa-desktop-06-2fa-code-entered.png",
+        "after-login-2fa-desktop-07-dashboard-after-back.png"
+      ]
+    },
+    {
+      "device": "mobile",
+      "ok": true,
+      "error": null,
+      "problems": [],
+      "screenshots": [
+        "after-login-2fa-mobile-01-login-form.png",
+        "after-login-2fa-mobile-02-no-2fa-dashboard.png",
+        "after-login-2fa-mobile-03-2fa-form.png",
+        "after-login-2fa-mobile-04-after-verify.png",
+        "after-login-2fa-mobile-05-back-to-password.png",
+        "after-login-2fa-mobile-06-2fa-code-entered.png",
+        "after-login-2fa-mobile-07-dashboard-after-back.png"
+      ]
+    }
+  ]
+}

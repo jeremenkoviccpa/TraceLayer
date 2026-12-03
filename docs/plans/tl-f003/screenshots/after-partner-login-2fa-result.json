@@ -1,0 +1,34 @@
+{
+  "flow": "partner-login-2fa",
+  "base": "http://localhost:3300",
+  "results": [
+    {
+      "device": "desktop",
+      "ok": true,
+      "error": null,
+      "problems": [],
+      "screenshots": [
+        "after-partner-login-2fa-desktop-01-nonpartner-login-form.png",
+        "after-partner-login-2fa-desktop-02-nonpartner-2fa-form.png",
+        "after-partner-login-2fa-desktop-03-nonpartner-rejected.png",
+        "after-partner-login-2fa-desktop-04-partner-login-form.png",
+        "after-partner-login-2fa-desktop-05-partner-2fa-form.png",
+        "after-partner-login-2fa-desktop-06-partner-after-verify.png"
+      ]
+    },
+    {
+      "device": "mobile",
+      "ok": true,
+      "error": null,
+      "problems": [],
+      "screenshots": [
+        "after-partner-login-2fa-mobile-01-nonpartner-login-form.png",
+        "after-partner-login-2fa-mobile-02-nonpartner-2fa-form.png",
+        "after-partner-login-2fa-mobile-03-nonpartner-rejected.png",
+        "after-partner-login-2fa-mobile-04-partner-login-form.png",
+        "after-partner-login-2fa-mobile-05-partner-2fa-form.png",
+        "after-partner-login-2fa-mobile-06-partner-after-verify.png"
+      ]
+    }
+  ]
+}

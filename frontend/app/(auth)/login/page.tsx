@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { useAuth } from "@/components/auth-provider";
+import { TwoFactorForm } from "@/components/two-factor-form";
 import { api } from "@/lib/api";
-import { Eye, EyeOff, AlertCircle, CheckCircle2, ShieldCheck, Building2 } from "lucide-react";
+import { Eye, EyeOff, AlertCircle, CheckCircle2, Building2 } from "lucide-react";
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, verify2FA } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,7 +65,7 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      await api.verify2FA(totpToken, totpCode);
+      await verify2FA(totpToken, totpCode);
       const company = await api.getCompany();
       router.push(company.is_partner_account ? "/partner/clients" : "/dashboard");
     } catch (err: unknown) {
@@ -72,6 +73,13 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleTotpBack = () => {
+    setTotpStep(false);
+    setTotpToken("");
+    setTotpCode("");
+    setError("");
   };
 
   return (
@@ -151,60 +159,14 @@ export default function LoginPage() {
           </div>
 
           {totpStep ? (
-            <form onSubmit={handleTotpSubmit} className="space-y-4">
-              <div className="flex items-center gap-3 bg-brand-50 border border-brand-100 rounded-xl px-4 py-3 mb-2">
-                <ShieldCheck className="w-5 h-5 text-brand-600 shrink-0" />
-                <div>
-                  <p className="text-sm font-semibold text-brand-900">Two-factor authentication</p>
-                  <p className="text-xs text-brand-600">Enter the 6-digit code from your authenticator app</p>
-                </div>
-              </div>
-
-              {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm flex items-center gap-2 animate-slide-up">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  {error}
-                </div>
-              )}
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Authentication code</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9A-Fa-f]*"
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value.replace(/\s/g, ""))}
-                  required
-                  autoFocus
-                  maxLength={8}
-                  className="input text-center tracking-[0.3em] text-lg font-mono"
-                  placeholder="000000"
-                />
-                <p className="text-xs text-gray-400 mt-1.5">You can also enter a backup code</p>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading || totpCode.length < 6}
-                className="btn-primary w-full mt-2 py-2.5 justify-center"
-              >
-                {loading ? (
-                  <>
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Verifying…
-                  </>
-                ) : "Verify"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => { setTotpStep(false); setError(""); setTotpCode(""); }}
-                className="w-full text-center text-sm text-gray-500 hover:text-gray-700"
-              >
-                ← Back to login
-              </button>
-            </form>
+            <TwoFactorForm
+              code={totpCode}
+              onCodeChange={setTotpCode}
+              error={error}
+              loading={loading}
+              onSubmit={handleTotpSubmit}
+              onBack={handleTotpBack}
+            />
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
