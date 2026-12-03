@@ -1,6 +1,6 @@
 ---
 name: ui-check
-description: Run TraceLayer locally and take Playwright screenshots of a changed page on desktop and mobile. Use when a change is visible to users, or when asked to "test it on mobile".
+description: Run TraceLayer and check a changed user flow automatically with Playwright on desktop and mobile - before and after screenshots, failing on console errors or broken steps. Use when a change is visible to users, or when asked to "test it on mobile".
 ---
 
 # UI check
@@ -23,29 +23,54 @@ with `--app-dir <repo>/backend` and `PYTHONPATH=<repo>/backend`, using `env -i` 
 that scratch directory whose `script_location` is the absolute path to the migrations folder.
 Use your own local test account. Never paste credentials into scripts or docs. Read them from env vars.
 
-## 2. Screenshot desktop and mobile
+## 2. Write the flow, run it before and after
 
-Save as `docs/plans/<id>/screenshots/check.mjs` and run it with `node`. Playwright is in npx; run `npx playwright install chromium` once.
+No manual checklists. The check is a script that drives the changed flow, screenshots every step on desktop
+and mobile (Playwright device profiles), and **fails** on a console error, a page error, a 5xx, a broken step or sideways overflow on mobile.
+
+Once: `cd .claude/skills/ui-check && npm ci && npx playwright install chromium`.
+
+Write `docs/plans/<id>/ui-flow.mjs`:
 
 ```js
-import { chromium, devices } from "playwright";
-const base = process.env.APP_URL ?? "http://localhost:3000";
-const out = process.env.OUT ?? ".";
-const browser = await chromium.launch();
-for (const [name, profile] of [["desktop", devices["Desktop Chrome"]], ["mobile", devices["iPhone 13"]]]) {
-  const page = await (await browser.newContext(profile)).newPage();
-  await page.goto(`${base}/login`);           // ← the page you changed
-  // ← drive it into the state you changed (fill, click, wait for text)
-  await page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
+export const name = "login-2fa";
+// optional: mock API routes so the flow is deterministic and needs no real account
+export async function setup(context) {
+  await context.route("**/v1/auth/login", (r) => r.fulfill({ json: { requires_2fa: true, pending_token: "x" } }));
 }
-await browser.close();
+export async function run(page, { step, expect }) {
+  await page.goto("/login");                                  // ← the page you changed
+  await step("login-form");
+  await page.getByLabel("Email").fill("user@example.com");    // ← drive it into the changed state
+  await page.getByRole("button", { name: /sign in/i }).click();
+  await page.getByText(/authentication code/i).waitFor();
+  await step("2fa-form");
+  expect(page.url().endsWith("/login"), "stays on /login until the code is verified");
+}
 ```
 
-## 3. Look at the screenshots
+Run it twice, into `docs/plans/<id>/screenshots/`:
 
-Open each PNG and check:
-- the change is visible and the text is readable
-- nothing overflows sideways on mobile, and buttons are big enough to tap
-- there are no errors in the browser console (collect them with `page.on("console")`)
+```bash
+# before: the base branch, in a worktree, on another port
+git worktree add ../tl-base main && (cd ../tl-base/frontend && npm ci && npm run dev -- -p 3100)
+APP_URL=http://localhost:3100 node .claude/skills/ui-check/run-flow.mjs docs/plans/<id>/ui-flow.mjs --out docs/plans/<id>/screenshots --label before
+# after: this branch
+APP_URL=http://localhost:3000 node .claude/skills/ui-check/run-flow.mjs docs/plans/<id>/ui-flow.mjs --out docs/plans/<id>/screenshots --label after
+```
 
-Add one line per screenshot to `test-report.md`. If you couldn't run the app, say so. Don't skip it silently.
+The **after** run must pass (exit 0). The **before** run is allowed to fail when the change is a fix; say so in the report.
+Each run writes `<label>-result.json` with the problems it found.
+Mocks prove the UI does the right thing with the API contract; backend tests prove the API keeps it. If the flow
+needs the real backend, follow section 1 and read the test account from env vars.
+
+## 3. Look at the screenshots and report
+
+The script catches errors; you still look at each PNG: the change is visible, text is readable, buttons are big enough to tap.
+Add to `test-report.md`: the flow file, the pass/fail line per device for before and after, and one line per screenshot.
+If you couldn't run the app, say so and why. Don't skip it silently.
+
+## In CI
+
+`.github/workflows/test.yml` job **UI flows** builds the frontend, starts it, runs every `docs/plans/*/ui-flow.mjs`
+touched by the PR, and uploads the screenshots as an artifact.

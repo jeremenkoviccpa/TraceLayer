@@ -1,0 +1,9 @@
+{
+  "name": "tracelayer-ui-check",
+  "private": true,
+  "type": "module",
+  "description": "Playwright runner for the harness ui-check skill. Not part of the app.",
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
