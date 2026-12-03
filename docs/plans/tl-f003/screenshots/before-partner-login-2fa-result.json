@@ -11,7 +11,7 @@
         "console: Loading the script 'https://va.vercel-scripts.com/v1/speed-insights/script.debug.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://client.crisp.chat https://*.paddle.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
       ],
       "screenshots": [
-        "before-partner-login-2fa-desktop-01-partner-login-form.png",
+        "before-partner-login-2fa-desktop-01-nonpartner-login-form.png",
         "before-partner-login-2fa-desktop-02-no-2fa-form.png",
         "before-partner-login-2fa-desktop-03-failure.png"
       ]
@@ -25,7 +25,7 @@
         "console: Loading the script 'https://va.vercel-scripts.com/v1/speed-insights/script.debug.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://client.crisp.chat https://*.paddle.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
       ],
       "screenshots": [
-        "before-partner-login-2fa-mobile-01-partner-login-form.png",
+        "before-partner-login-2fa-mobile-01-nonpartner-login-form.png",
         "before-partner-login-2fa-mobile-02-no-2fa-form.png",
         "before-partner-login-2fa-mobile-03-failure.png"
       ]
