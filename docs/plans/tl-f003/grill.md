@@ -94,7 +94,7 @@
 | D1 | Pending token single-use or stateless? | – | settled: stateless (Q1.3, human) |
 | D2 | Pending-token claims | D1 | settled: sub, type, exp, iat (Q3.1) |
 | D3 | Lifetime, constant or setting | – | settled: 5 min setting (Q1.4, human) |
-| D4 | Mint/decode API: `create_2fa_pending_token`, typed decode, stop `extra_claims` overriding `type` | D2 | open |
+| D4 | Mint/decode API | D2 | settled: dedicated helper, inline checks, `JWTError` (Q4.1, Q4.2) |
 | D5 | Which layer rejects it on normal routes | D6, D7 | settled: allowlist in `get_current_user` (Q2.1) |
 | D6 | Does every token `get_current_user` accepts today carry `type: access`? | – | settled (Q1.1) |
 | D7 | Any other consumer of our HS256 JWT? | – | settled (Q1.2) |
@@ -102,14 +102,15 @@
 | D9 | API contract | D10 | settled: unchanged shape, `totp_token` name (Q2.2, Q2.3) |
 | D10 | Do frontend and backend deploy separately? | – | settled (Q1.5) |
 | D11 | Reject old-style tokens at deploy, no transition window? | – | settled: yes (Q1.6, human) |
-| D12 | Frontend changes | D8, D9, D14a | open |
+| D12 | Frontend changes | D8, D9, D14a | settled: `AuthProvider.verify2FA`, shared form (Q4.5, Q4.6) |
 | D13 | Does a 2FA user reach /dashboard after verify today? | – | settled: treat as broken, fix it; before-run confirms (Q1.7, human) |
 | D14a | Fix the missing `AuthProvider.user` after verify here? | D13 | settled: yes (Q1.7, human) |
 | D14b | Add 2FA to /partner-login here? | – | settled: yes (Q1.8, human) |
-| D15 | Backend test strategy | D3, D4, D5 | open |
+| D15 | Backend test strategy | D3, D4, D5 | settled (Q4.3, Q4.4) |
 | D16 | Playwright flow: mocked API or real backend; field name | D9, D14a | mocked, `totp_token` (Q3.4, Q3.5); separate partner flow file (Q3.6, human) |
-| D17 | ADR number (content after D2-D5) | – | number settled (Q1.9) |
+| D17 | ADR number and content | – | settled (Q1.9, Q4.8) |
 | D18 | Limiter change needed? | – | settled: no (Q2.4) |
+| D19 | Where /partner-login sends a 2FA user after verify | D12, D14b | settled: same check and redirect (Q4.7) |
 
 ## Q&A
 | # | Question | Recommended | Answer | Source | Score | Accepted by |
@@ -134,9 +135,23 @@
 | Q3.4 | Mock the API in `ui-flow.mjs`? | mocked | Mocked: the skill supports `context.route`; the CI UI-flows job runs the frontend without a backend. Mock `totp_token` and `/v1/company`. | `ui-check/SKILL.md:37-40,64-65`, `test.yml` ui-flows job, `login/page.tsx:67-69`, K9 | 0.88 | agent |
 | Q3.5 | Can a mocked flow reproduce the D13 bounce? | yes | Yes: `me()` throws client-side without a token and `AuthProvider` doesn't re-run `me` after a client-side push; the guard depends only on `useAuth`. The flow must not reload after verify, or the bug hides. | `api.ts:47-49`, `auth-provider.tsx:26-38`, `app/layout.tsx:191`, `(dashboard)/layout.tsx:199,279-285`, `usePlan.ts:16-23` | 0.80 | agent |
 | Q3.6 | Separate `ui-flow-partner.mjs` for /partner-login? | yes | CI only runs `docs/plans/*/ui-flow.mjs` (`test.yml:100`) and two flows in one folder overwrite `<label>-result.json` (`run-flow.mjs:83`). Options: one combined flow, a separate file plus a CI/runner tweak, or local only. | `run-flow.mjs:21-31,83`, `test.yml:100`, `partner-login/page.tsx:24-37`, `(partner)/layout.tsx:24-35` | 0.55 | human |
+| Q4.1 | Dedicated `create_2fa_pending_token(user_id, expire_minutes=None)`; leave `create_access_token`'s `extra_claims` alone? | yes | Yes, plus a new `jwt_2fa_pending_expire_minutes: int = 5` setting. `_wrong_type_token` relies on the `extra_claims` override. Login's 2FA branch calls the helper. | `security.py:21-38`, `config.py:8-9`, `test_rate_limit.py:115-116`, `auth.py:135-143`, Q1.4, Q3.1 | 0.88 | agent |
+| Q4.2 | Inline type checks at both sites; narrow verify's `except Exception` to `except JWTError`? | yes | Yes. Ran installed python-jose 3.3.0: `jwt.decode` raises only `JWTError` subclasses for any string and always returns a dict; non-strings can't reach it (str schema → 422; HTTPBearer passes str). | `jose/jwt.py:56,143-155,184-185,222-231,314`, `jose/exceptions.py:17-25`, `deps.py:22-25`, `auth.py:430-433`, `schemas/auth.py:76-78` | 0.92 | agent |
+| Q4.3 | Build the 2FA user in tests via the real API (register → setup → enable with pyotp)? | yes | Yes, fixture in new `backend/tests/test_2fa.py`. Patch `api.v1.auth.send_2fa_enabled_email`/`send_2fa_disabled_email`: conftest doesn't mock email and config loads `.env` from the cwd. | `auth.py:351-400`, `email_service.py:82-86`, `config.py:21,70-71`, `conftest.py:37-50,146-157` | 0.88 | agent |
+| Q4.4 | Test cases (pending 401 on me/disable/admin/partner routes; verify 401 for access/expired/no-type/wrong-key; TOTP + backup success, backup reuse 401; login response shape)? | yes | Yes. Admin route `GET /v1/org/invites`, partner route `GET /v1/partner/clients` (register with `account_type: "partner"`). Disable test sends the real password and asserts 2FA stays on. `exp - iat == 300`. | `org.py:147-149`, `partner.py:90-92`, `auth.py:52-56,202,403-416,446-469`, `test_rate_limit.py:100-116`, `ticket.md:22-28` | 0.87 | agent |
+| Q4.5 | `AuthProvider.verify2FA` → `api.verify2FA` then `setUser(await api.me())`; both pages use it? | yes | Yes, same pattern as `login()`; fixes the D13 bounce without a reload. | `auth-provider.tsx:9-17,33-38`, `login/page.tsx:62-69`, `api.ts:111-118` | 0.87 | agent |
+| Q4.6 | Shared `components/two-factor-form.tsx`; Back also clears `totpToken`? | yes | Yes, props code/error/loading/onSubmit/onBack; each page's onBack clears the token too. | `login/page.tsx:22-25,153-207`, `components/` naming | 0.80 | agent |
+| Q4.7 | /partner-login after verify: same partner check and redirect; logout via `useAuth().logout()`? | yes | Yes. `api.logout()` leaves the provider's `user` set; `useAuth().logout()` clears it. Also fixes the same stale state on the password path. | `partner-login/page.tsx:11,24-35`, `auth-provider.tsx:36,45-50`, `api.ts:136-142,297-299` | 0.86 | agent |
+| Q4.8 | ADR-0002 content and a `decisions.md` row? | yes | Yes: `docs/decisions/0002-2fa-pending-token.md` from the template; all content maps to settled answers. `knowledge/auth.md` goes stale → `/ship` knowledge proposal. | `0000-template.md`, `0001-ai-harness.md`, `decisions.md`, `AGENTS.md` DoD, `auth.md:6-19` | 0.86 | agent |
 Answerer note: `docs/TraceLayer_Security_Audit_Report.md:286-294` describes RS256, 15-minute access tokens, a token blacklist and lockout; the code has HS256, 30 minutes and neither. Per K5 the report isn't edited; raise it with the owner.
 
-## Totals (after round 1)
-- Questions asked: 9
-- Auto-answered: 4 (Q1.1, Q1.2, Q1.5, Q1.9), average score 0.90
-- Sent to the human: 5 (Q1.3, Q1.4, Q1.6, Q1.8 are decisions; Q1.7 scored 0.78)
+## Totals
+| Round | Asked | Auto-answered (avg score) | Sent to the human |
+|---|---|---|---|
+| 1 | 9 | 4 (0.90) | 5 |
+| 2 | 4 | 4 (0.90) | 0 |
+| 3 | 6 | 5 (0.86) | 1 |
+| 4 | 8 | 8 (0.87) | 0 |
+| **All** | **27** | **21 (0.88)** | **6** |
+
+The tree is empty; every open human question is answered. `/plan` can start.
